@@ -62,6 +62,20 @@ index d7d03d8..48d55cd 100644
              Ev::Loaded(Win::Agent) => app.agent_chip_loaded(),
              Ev::Ipc(Win::Agent, _) => {}
              Ev::ShowRingWithText(t) => {
+diff --git a/src/crates/orbit-app/src/overlay.rs b/src/crates/orbit-app/src/overlay.rs
+index 719aee4..7a819c8 100644
+--- a/src/crates/orbit-app/src/overlay.rs
++++ b/src/crates/orbit-app/src/overlay.rs
+@@ -43,7 +43,8 @@ const VAZIRMATN_WOFF2: &[u8] = include_bytes!("../../../ui/assets/fonts/Vazirmat
+ /// Sound may play without a click (the read-aloud chip starts on a shortcut). No `--use-fake-ui-for-media-stream`: it grants the
+ /// microphone and the camera to every page before any permission handler runs.
+ #[cfg(windows)]
+-pub const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding";
++/// Okabe build: the last three stop the connection WebView2 itself makes to Microsoft at every start.
++pub const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-background-networking --disable-component-update --disable-domain-reliability";
+ 
+ static UI_PRELUDE: std::sync::RwLock<String> = std::sync::RwLock::new(String::new());
+ 
 diff --git a/src/crates/orbit-app/src/pipeline.rs b/src/crates/orbit-app/src/pipeline.rs
 index a3d4c4b..f51f531 100644
 --- a/src/crates/orbit-app/src/pipeline.rs
@@ -191,19 +205,20 @@ index 78ecc9b..a051daa 100644
  
      // ---- history: opt-in, plain JSON, local only; never logged or sent anywhere ----
 diff --git a/src/crates/orbit-app/src/updater.rs b/src/crates/orbit-app/src/updater.rs
-index 71cb1a7..5cfb377 100644
+index 71cb1a7..477f857 100644
 --- a/src/crates/orbit-app/src/updater.rs
 +++ b/src/crates/orbit-app/src/updater.rs
 @@ -1,281 +1,43 @@
 -//! Update check: GitHub releases of `Yasine8710/orbit` tagged `rs-v<version>`, downloaded in the background and verified against
 -//! the SHA-256 GitHub publishes for the asset, then installed by the installer when the user chooses to restart.
 -//! Sends nothing but a User-Agent; any failure is silent. Off means no request at all. Ported from `update-check.ts`.
-+//! Okabe build: the update check, the download and the silent install are taken out. Nothing here uses the network.
- use crate::{App, Ev};
+-use crate::{App, Ev};
 -use futures_util::StreamExt;
 -use orbit_core::update::{
 -    is_newer, newest, next_state, should_remind, Release, UpdateEvent, UpdateState, API,
 -};
++//! Okabe build: the update check, the download and the silent install are taken out. Nothing here uses the network.
++use crate::App;
 +use orbit_core::update::{next_state, Release, UpdateEvent, UpdateState};
  use serde_json::{json, Value};
 -use sha2::{Digest, Sha256};

@@ -16,6 +16,8 @@ Not affiliated with or endorsed by Orbit or its author.
 - **Computer control** (off by default) refuses terminals, the registry editor and similar tools. This lowers the risk;
   it does not remove it.
 - API keys in environment variables are ignored; only keys entered in Settings are used.
+- **WebView2's own background connections are switched off.** Microsoft's component otherwise contacts Microsoft at
+  every start.
 - `serde_json` is 1.0.157 instead of 1.0.154 (security fixes).
 - Own name and icon colour (`Orbit-Okabe.exe`, teal #33D5CA). The program's theme is unchanged.
 
