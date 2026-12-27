@@ -1,0 +1,9 @@
+Orbit-Okabe, portable (unofficial build of Orbit)
+
+Unzip this folder anywhere you can write to, then run Orbit-Okabe.exe. Nothing to install.
+Settings, history and API keys are kept in the "data" folder next to it.
+
+Keep this file: without it Orbit stores its data in your Windows profile instead.
+API keys are encrypted for your Windows account. On another PC or account, enter them again.
+This build never looks for updates. To update: quit Orbit and replace the exe with the one from a newer zip.
+To remove: quit Orbit and delete this folder.

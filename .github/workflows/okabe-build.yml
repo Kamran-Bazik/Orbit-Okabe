@@ -1,0 +1,103 @@
+name: okabe-build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  UPSTREAM: https://github.com/Yasine8710/orbit.git
+  SHA: fcfb635aa32647010ea5645e5b83fa1fc41ac3af # tag rs-v1.0.9
+  VERSION: 1.0.9
+  RUST: 1.101.0
+  CARGO_TERM_COLOR: never
+
+jobs:
+  unit-tests:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Get this repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run upstream's tests on the patched source
+        shell: bash
+        run: |
+          bash okabe/fetch.sh
+          cd src/src
+          cargo test --locked -p orbit-core -p orbit-agent -p orbit-providers -p orbit-win -p orbit-app
+
+  windows-x64:
+    needs: unit-tests
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write # only for the draft release in the last step
+    steps:
+      - name: Get this repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Get upstream at the audited commit, patch it, set up Rust
+        shell: bash
+        run: bash okabe/fetch.sh
+
+      - name: Recolour the icons
+        shell: bash
+        run: python -I okabe/look.py src look-originals
+
+      - name: Build
+        shell: bash
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static # no Visual C++ runtime needed on the PC
+        run: |
+          cd src/src
+          sha256sum Cargo.lock > ../../lock.sha256
+          cargo fetch --locked --target x86_64-pc-windows-msvc
+          cargo build --release --locked --offline -p orbit-app
+          sha256sum -c ../../lock.sha256
+          mkdir -p ../../out/Orbit
+          cp target/release/orbit.exe ../../out/Orbit/Orbit-Okabe.exe
+          cp ../../okabe/portable.txt ../../out/Orbit/portable.txt
+
+      - name: Check the exe
+        shell: bash
+        run: |
+          E=out/Orbit/Orbit-Okabe.exe
+          A=src/src/ui/assets
+          python -I okabe/check_exe.py $E --icon $A/icon.ico --inside $E $A/icon.png $A/tray-white-32.png $A/tray-black-32.png
+          for s in api.github.com Yasine8710/orbit/releases/download vercel.app Orbit-RS-Setup; do
+            if grep -aq "$s" $E; then echo "::error::$s is in the exe"; exit 1; fi
+          done
+          echo "https addresses in the exe:"; grep -aoE 'https?://[A-Za-z0-9._/-]+' $E | sort -u
+
+      - name: Smoke test
+        shell: pwsh
+        run: ./okabe/smoke.ps1 -Exe out/Orbit/Orbit-Okabe.exe -Mock src/scripts/mock_openai_server.py -Shots records
+
+      - name: Pack
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory out/Orbit/licenses, dist | Out-Null
+          Copy-Item src/LICENSE out/Orbit/licenses/Orbit-LICENSE.txt
+          Copy-Item src/src/ui/assets/fonts/OFL.txt out/Orbit/licenses/Vazirmatn-OFL.txt
+          Copy-Item src/src/ui/assets/fonts/Selawik-OFL.txt out/Orbit/licenses/
+          Copy-Item README.md out/Orbit/OKABE-README.md
+          $zip = "Orbit_${env:VERSION}-okabe_windows_x64_portable.zip"
+          Compress-Archive out/Orbit "dist/$zip"
+          "$((Get-FileHash "dist/$zip").Hash.ToLower())  $zip`n$((Get-FileHash out/Orbit/Orbit-Okabe.exe).Hash.ToLower())  Orbit/Orbit-Okabe.exe`n" | Set-Content dist/SHA256SUMS.txt -NoNewline
+          Get-Content dist/SHA256SUMS.txt
+
+      # Not an artifact: the account's artifact storage is full. Pictures of the test go along and are removed on publishing.
+      - name: Put the zip in a draft release
+        if: always() && hashFiles('records/*.png') != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          gh release create "okabe-$VERSION-run$GITHUB_RUN_NUMBER" dist/* records/* --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "Orbit $VERSION Okabe (run $GITHUB_RUN_NUMBER)" --notes "Draft, not tested yet."
